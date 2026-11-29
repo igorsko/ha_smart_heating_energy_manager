@@ -35,12 +35,16 @@ class HourlyTariffTests(unittest.TestCase):
         self.assertEqual(result["dhw_start"],"2026-11-27T10:00:00+00:00")
         self.assertAlmostEqual(result["net_cost"],.1)
 
-    def test_counter_window_cost_requires_one_explicit_hour(self):
+    def test_counter_window_cost_covers_only_intersecting_hours(self):
         prices = {"1970-01-01T01:00:00+00:00": .2, "1970-01-01T02:00:00+00:00": .4}
         window = {"start_timestamp": 5400, "end_timestamp": 7200, "energy_kwh": .6}
         result = m.counter_window_cost(window, prices)
         self.assertAlmostEqual(result["estimated_cost_eur"], .12)
-        self.assertIsNone(m.counter_window_cost({**window, "end_timestamp": 7201}, prices))
+        across_hours = m.counter_window_cost({**window, "end_timestamp": 7201}, prices)
+        self.assertAlmostEqual(across_hours["minimum_cost_eur"], .12)
+        self.assertAlmostEqual(across_hours["maximum_cost_eur"], .24)
+        self.assertNotIn("estimated_cost_eur", across_hours)
+        self.assertIsNone(m.counter_window_cost({**window, "end_timestamp": 7201}, {next(iter(prices)): .2}))
         self.assertIsNone(m.counter_window_cost(window, {}))
 
     def test_counter_window_cost_accepts_equal_rates_across_hours(self):

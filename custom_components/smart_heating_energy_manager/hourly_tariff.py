@@ -63,26 +63,28 @@ def price_at(stamp,forecast,current,current_source):
 
 
 def counter_window_cost(window, hourly_prices):
-    """Price recorded energy when every intersecting hour has the same rate."""
+    """Evaluate recorded energy over a complete set of explicit hourly rates."""
     start = window.get("start_timestamp")
     end = window.get("end_timestamp")
     if start is None or end is None or end <= start:
         return None
     hour = datetime.fromtimestamp(start, timezone.utc).replace(minute=0, second=0, microsecond=0)
     first_hour = hour.isoformat()
-    price = hourly_prices.get(first_hour)
-    if price is None:
-        return None
-    hour_count = 1
-    next_hour = hour + timedelta(hours=1)
-    while next_hour.timestamp() < end:
-        if hourly_prices.get(next_hour.isoformat()) != price:
+    rates = []
+    while hour.timestamp() < end:
+        price = hourly_prices.get(hour.isoformat())
+        if price is None:
             return None
-        hour_count += 1
-        next_hour += timedelta(hours=1)
-    return {
-        "hour_start": first_hour,
-        "hour_count": hour_count,
-        "marginal_tariff_eur_per_kwh": price,
-        "estimated_cost_eur": window["energy_kwh"] * price,
-    }
+        rates.append(price)
+        hour += timedelta(hours=1)
+
+    energy = window["energy_kwh"]
+    minimum, maximum = min(rates), max(rates)
+    result = {"hour_start": first_hour, "hour_count": len(rates)}
+    if minimum == maximum:
+        result.update(marginal_tariff_eur_per_kwh=minimum, estimated_cost_eur=energy * minimum)
+    else:
+        # The counter gives total energy, so the cheapest and most expensive
+        # covered rates bound the cost regardless of when the load ran.
+        result.update(minimum_cost_eur=energy * minimum, maximum_cost_eur=energy * maximum)
+    return result

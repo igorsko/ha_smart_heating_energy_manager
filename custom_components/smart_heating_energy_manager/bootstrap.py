@@ -207,18 +207,28 @@ def heat_pump_live(data, read, outdoor, now, average=None, electricity=None):
     source="sensor" if power is not None else "unavailable"
     interval=None
     end_timestamp=None
+    counter_window=None
     if power is None and average:
         power=average["power_w"]
         entity=average["power_entity"]
         interval=average["interval_minutes"]
         end_timestamp=average.get("end_timestamp")
         source="counter_average"
+        energy = average.get("energy_kwh")
+        if energy is not None:
+            counter_window = {
+                "start_timestamp": average.get("start_timestamp"),
+                "end_timestamp": end_timestamp,
+                "energy_kwh": energy,
+                "current_tariff_eur_per_kwh": electricity,
+                "cost_at_current_tariff_eur": energy * electricity if electricity is not None else None,
+            }
     if status=="unknown" and source=="counter_average" and power>0:
         status,evidence="recent_consumption","energy_counter"
     return {"mode":mode,"operating_status":status,"operating_evidence":evidence,"hvac_action":action,"state_entity":data.get("state_entity"),"state_value":raw,"operating_candidates":data.get("_operating_candidates",[]),"power_w":power,"power_entity":entity,"power_source":source,"interval_minutes":interval,"end_timestamp":end_timestamp,"cop":cop,"cop_source":origin,
             "heat_kw":power*cop/1000 if power is not None and heating and source=="sensor" and cop is not None and cop>0 else None,
             "cost_per_hour":power*electricity/1000 if power is not None and electricity is not None else None,
-            "heating_confirmed":heating}
+            "heating_confirmed":heating,"counter_window":counter_window}
 
 
 def fuel_live(data, read, now):

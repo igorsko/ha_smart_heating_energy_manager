@@ -164,5 +164,6 @@ def recent_counter_power(samples, now, max_age=7200, min_interval=1800):
         if energy is None:
             return None
         if energy>0:
-            return {"power_w":energy*3600000/duration,"interval_minutes":duration/60,"end_timestamp":end.timestamp}
+            return {"power_w":energy*3600000/duration,"interval_minutes":duration/60,"end_timestamp":end.timestamp,
+                    "start_timestamp":start.timestamp,"energy_kwh":energy}
     return None

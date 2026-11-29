@@ -111,3 +111,5 @@ Diagnostic thermal gain per gross PV kWh from recorded production power and comp
 ### Prospective forecast verification (0.3.31)
 
 Stores first-issued temperature scenarios and hourly gross PV predictions. Compares PV against configured production counter deltas, rejecting missing/stale endpoints and counter resets. Reports MAE, RMSE, bias and lead-time buckets; missing observations expire rather than becoming zero. Indoor scenarios remain conditional on actual generator operation. Heating energy and realized cost verification require matched actual dispatch, metering and tariffs and are not implemented. / Validazione prospettica di temperature e produzione FV, distinta dalla verifica dei consumi e costi effettivi.
+
+The diagnostic JSON includes the recorded counter window and its electrical energy when heat-pump power is averaged from a counter. The same interval is repriced at the current tariff for comparison; historical billing requires historical prices. / Il JSON diagnostico riporta intervallo e consumo del contatore. Il costo dell’intervallo usa la tariffa attuale come riferimento; per il costo storico servono le tariffe storiche.

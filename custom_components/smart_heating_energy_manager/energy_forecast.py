@@ -107,14 +107,16 @@ class EnergyForecast(SensorEntity):
         attrs["energy_manual_updated"]={k:s.last_updated.isoformat() for k in attrs["energy_manual_entities"] if (s:=self.hass.states.get(d[k]) if d.get(k) else None) is not None}
         attrs["energy_power_entities"]=imported.get("energy_power_entities",{})
         manual_pv=d.get("pv_power") or ""
-        if attrs["energy_origins"]["pv_kw"]=="manual" and (
+        attrs["pv_manual_conflict"]=bool(manual_pv and (
             manual_pv in attrs["energy_power_entities"].get("home",[])
-            or manual_pv.endswith(("_consumption_ct_power","_consumption_power","_home_power"))):
+            or manual_pv.endswith(("_consumption_ct_power","_consumption_power","_home_power"))))
+        if attrs["pv_manual_conflict"] and attrs["energy_origins"]["pv_kw"]=="manual":
             attrs["pv_kw"]=None
             attrs["energy_origins"]["pv_kw"]="conflicting_source"
         attrs["energy_flow_origins"]=imported.get("energy_flow_origins",{})
         attrs["grid_net_kw"]=imported.get("grid_net_kw")
         attrs["battery_net_kw"]=imported.get("battery_net_kw")
+        attrs["battery_magnitude_kw"]=imported.get("battery_magnitude_kw")
         attrs["home_kw"]=imported.get("home_kw")
         attrs["battery_capacity_kwh"]=imported.get("battery_capacity_kwh")
         from .dhw import snapshot, solar_window

@@ -87,7 +87,9 @@ class EnergyImportTests(unittest.TestCase):
         data=m.snapshot(discovered,states.get)
         self.assertEqual(data["battery_net_kw"],0)
         self.assertAlmostEqual(data["grid_net_kw"],.65)
+        self.assertIsNone(data["battery_magnitude_kw"])
         states["sensor.example_potenza"].state=100
         data=m.snapshot(discovered,states.get)
         self.assertIsNone(data["battery_net_kw"])
         self.assertIsNone(data["grid_net_kw"])
+        self.assertAlmostEqual(data["battery_magnitude_kw"],.1)

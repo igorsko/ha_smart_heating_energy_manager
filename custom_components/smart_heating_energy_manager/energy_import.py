@@ -130,6 +130,12 @@ def snapshot(prefs, read):
     grid_values=[net(p) for s in grid for p in (s.get("power") or [s])]
     grid_net=total(grid_values)
     battery_net=total([net(s) for s in batteries])
+    battery_magnitude=None
+    if len(batteries)==1 and battery_net is None:
+        # Display the meter reading without assuming its charge/discharge sign.
+        value=power(batteries[0].get("_unsigned_battery_meter"))
+        if value is not None:
+            battery_magnitude=abs(value)
     home=total([power(s.get("stat_rate")) for s in homes])
     if not homes and grid_net is not None and (not solar or pv is not None) and (not batteries or battery_net is not None):
         home=grid_net+(pv or 0)+(battery_net or 0)
@@ -174,7 +180,7 @@ def snapshot(prefs, read):
         soc=sum(v*c for v,c in socs)/sum(c for _,c in socs)
     return {"pv_kw":pv if pv is not None and pv>=0 else None,
             "home_kw":home if home is not None and home>=0 else None,"grid_net_kw":grid_net,"export_kw":max(0,-grid_net) if grid_net is not None else None,
-            "battery_net_kw":battery_net,"battery_soc":soc,
+            "battery_net_kw":battery_net,"battery_magnitude_kw":battery_magnitude,"battery_soc":soc,
             "battery_capacity_kwh":sum(c for _,c in socs) if socs and all(c is not None and c>0 for _,c in socs) else None,
             "energy_flow_origins":origins,
             "energy_power_entities":{"pv":[e for e in pv_ids if e],"home":sorted(home_ids),"grid":flow_ids(grid),"battery":flow_ids(batteries),"battery_capacity":[s["entity_capacity"] for s in batteries if s.get("entity_capacity")],"battery_soc":[s["stat_soc"] for s in batteries if s.get("stat_soc")]},

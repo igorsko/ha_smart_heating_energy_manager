@@ -209,6 +209,12 @@ def heat_pump_live(data, read, outdoor, now, average=None, electricity=None):
     end_timestamp=None
     counter_window=None
     if power is None and average:
+        from .history_input import COUNTER_POWER_MAX_AGE_SECONDS
+
+        observed_at = finite(average.get("end_timestamp"))
+        if observed_at is None or not 0 <= now.timestamp() - observed_at <= COUNTER_POWER_MAX_AGE_SECONDS:
+            average = None
+    if power is None and average:
         power=average["power_w"]
         entity=average["power_entity"]
         interval=average["interval_minutes"]

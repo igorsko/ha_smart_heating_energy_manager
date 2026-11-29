@@ -214,7 +214,11 @@ async def async_calibrate(hass, config):
         quality["complete_fraction"]=len(intervals)/quality["expected_intervals"] if quality["expected_intervals"] else 0
         if pv:
             from .passive_solar import collect as solar_collect, estimate as solar_estimate
-            night,day=solar_collect(indoor,outdoor,counters,pv,sun,start.timestamp(),end.timestamp(),step,age)
+            daylight = ConfirmedOffSeries([
+                Sample(s.last_updated.timestamp(), 0. if s.state == "above_horizon" else 1. if s.state == "below_horizon" else None)
+                for s in states.get("sun.sun", [])
+            ])
+            night,day=solar_collect(indoor,outdoor,counters,pv,sun,daylight,start.timestamp(),end.timestamp(),step,age)
             solar={**solar_estimate(night,day),"night_samples":len(night),"day_samples":len(day),**solar_source}
         from .dynamic_cop import estimate, shared_sources
         shared=shared_sources(resolved)

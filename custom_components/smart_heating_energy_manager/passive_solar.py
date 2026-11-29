@@ -41,16 +41,17 @@ def estimate(night, daylight):
     baseline=sum(abs(y) for x,y in z)/len(z)
     return {"status":"validated" if mae<=.5 and rmse<=.75 and abs(bias)<=.3 and mae<baseline else "poor_validation","factor":factor,"training_samples":len(a),"samples":len(z),"mae_c":mae,"rmse_c":rmse,"bias_c":bias,"baseline_mae_c":baseline,"method":"nighttime_non_hp_fit_pv_proxy_holdout"}
 
-def collect(indoor,outdoor,counters,pv,sun,start,end,step,age):
+def collect(indoor,outdoor,counters,pv,darkness,daylight,start,end,step,age):
+    """Use intervals with continuous recorded evidence of night or daylight."""
     from .history_input import build_intervals
     night,day=[],[]
     while start+step<=end:
         stop=start+step
         rows=build_intervals(indoor,outdoor,counters,start,stop,step,age)
         if rows:
-            if sun.counter_delta(start,stop,age)==0:
+            if darkness.counter_delta(start,stop,age)==0:
                 night.append((start,rows[0]))
-            elif pv:
+            elif pv and daylight.counter_delta(start,stop,age)==0:
                 energy=pv.counter_delta(start,stop,age)
                 if energy is not None and energy>=.05:
                     day.append((start,rows[0],energy))

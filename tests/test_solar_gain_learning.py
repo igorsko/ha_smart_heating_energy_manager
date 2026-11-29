@@ -38,3 +38,21 @@ class SolarGainTests(unittest.TestCase):
         with patch.object(m,"fit",return_value=None) as fit:
             m.estimate([(1,s),(100,s)],rows)
             self.assertEqual(fit.call_args.args[0],[s])
+
+    def test_collect_requires_continuous_horizon_evidence(self):
+        history = importlib.import_module(pkg.__name__ + ".history_input")
+        darkness = history.ConfirmedOffSeries([
+            history.Sample(0, 0), history.Sample(3600, None),
+            history.Sample(7200, 1), history.Sample(12600, 0),
+        ])
+        daylight = history.ConfirmedOffSeries([
+            history.Sample(0, 1), history.Sample(3600, None),
+            history.Sample(7200, 0), history.Sample(12600, 1),
+        ])
+        interval = cal.Interval(1, 20, 20, 5, 0, 0, 0)
+        pv = types.SimpleNamespace(counter_delta=lambda *_: 1)
+        with patch.object(history, "build_intervals", return_value=[interval]):
+            night, day = m.collect(None, None, [], pv, darkness, daylight, 0, 14400, 3600, 7200)
+
+        self.assertEqual(night, [])
+        self.assertEqual(day, [(7200, interval, 1)])

@@ -63,19 +63,26 @@ def price_at(stamp,forecast,current,current_source):
 
 
 def counter_window_cost(window, hourly_prices):
-    """Price recorded energy only when one explicit hourly rate covers it."""
+    """Price recorded energy when every intersecting hour has the same rate."""
     start = window.get("start_timestamp")
     end = window.get("end_timestamp")
     if start is None or end is None or end <= start:
         return None
     hour = datetime.fromtimestamp(start, timezone.utc).replace(minute=0, second=0, microsecond=0)
-    if end > (hour + timedelta(hours=1)).timestamp():
-        return None
-    price = hourly_prices.get(hour.isoformat())
+    first_hour = hour.isoformat()
+    price = hourly_prices.get(first_hour)
     if price is None:
         return None
+    hour_count = 1
+    next_hour = hour + timedelta(hours=1)
+    while next_hour.timestamp() < end:
+        if hourly_prices.get(next_hour.isoformat()) != price:
+            return None
+        hour_count += 1
+        next_hour += timedelta(hours=1)
     return {
-        "hour_start": hour.isoformat(),
+        "hour_start": first_hour,
+        "hour_count": hour_count,
         "marginal_tariff_eur_per_kwh": price,
         "estimated_cost_eur": window["energy_kwh"] * price,
     }

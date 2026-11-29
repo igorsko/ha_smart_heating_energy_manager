@@ -202,14 +202,15 @@ async def async_calibrate(hass, config):
             "coverage": round(_coverage(pv, start.timestamp(), end.timestamp(), step, age), 3) if pv else None,
         }
         solar = {"status": "configure_pv_source", **solar_source}
-        if len(counters)!=len(devices):
+        quality["generator_coverage"] = {key: row["coverage"].get("combined", 0) for key, row in diagnostics.items()}
+        quality["missing_generator_history"] = [key for key, row in diagnostics.items() if row["source"] is None]
+        if quality["missing_generator_history"]:
             quality.update(complete_intervals=0,complete_fraction=0)
             if pv:
                 solar.update(status="configure_missing_energy_source", day_samples=0, night_samples=0)
             return {"status":"configure_missing_energy_source","generators":diagnostics,"inputs":input_report,"quality":quality,"passive_cooling":cooling,"zone_cooling":zone_cooling,"passive_solar":solar}
         intervals=build_intervals(indoor,outdoor,counters,start.timestamp(),end.timestamp(),step,age)
         quality["complete_intervals"]=len(intervals)
-        quality["generator_coverage"]={k:v["coverage"].get("combined",0) for k,v in diagnostics.items()}
         quality["joint_temperature_intervals"]=sum(1 for i in range(quality["expected_intervals"]) if all(v is not None for v in (indoor.value_at(start.timestamp()+i*step,age),indoor.value_at(start.timestamp()+(i+1)*step,age),indoor.average(start.timestamp()+i*step,start.timestamp()+(i+1)*step,age),outdoor.average(start.timestamp()+i*step,start.timestamp()+(i+1)*step,age))))
         quality["complete_fraction"]=len(intervals)/quality["expected_intervals"] if quality["expected_intervals"] else 0
         if pv:
@@ -220,6 +221,8 @@ async def async_calibrate(hass, config):
             ])
             night,day=solar_collect(indoor,outdoor,counters,pv,sun,daylight,start.timestamp(),end.timestamp(),step,age)
             solar={**solar_estimate(night,day),"night_samples":len(night),"day_samples":len(day),**solar_source}
+        if not intervals and quality["expected_intervals"]:
+            quality["history_blocker"] = "no_joint_intervals"
         from .dynamic_cop import estimate, shared_sources
         shared=shared_sources(resolved)
         dynamic=estimate(intervals) if not shared else {"status":"shared_meter_unresolved","scope":"aggregate"}

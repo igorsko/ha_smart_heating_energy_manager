@@ -161,6 +161,15 @@ class HeatingSensor(SensorEntity):
                     averages=cached[1]
             for k,v in missing.items():
                 live[k]=heat_pump_live(v,self.hass.states.get,outdoor,now,averages.get(k),price)
+        if index:
+            from .hourly_tariff import counter_window_cost, marginal_forecast
+            windows = [row["counter_window"] for row in live.values() if row["counter_window"]]
+            if windows:
+                hourly_prices = marginal_forecast(index.attributes, d)
+                for window in windows:
+                    result = counter_window_cost(window, hourly_prices)
+                    if result is not None:
+                        window["hourly_tariff_estimate"] = result
         fuel={k:fuel_live(v,self.hass.states.get,now) for k,v in resolved.items() if v.get("kind")=="fuel"}
         efficiencies={}
         if "generators" not in d and "cop" in d and loss is not None and price is not None:

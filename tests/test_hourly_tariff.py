@@ -34,3 +34,11 @@ class HourlyTariffTests(unittest.TestCase):
         result=joint.optimize(h,s,0,.3,{"entity":"switch.boiler","below_minimum":False,"ideal_heat_kwh":1,"rated_kw":1},export_price=0)
         self.assertEqual(result["dhw_start"],"2026-11-27T10:00:00+00:00")
         self.assertAlmostEqual(result["net_cost"],.1)
+
+    def test_counter_window_cost_requires_one_explicit_hour(self):
+        prices = {"1970-01-01T01:00:00+00:00": .2, "1970-01-01T02:00:00+00:00": .4}
+        window = {"start_timestamp": 5400, "end_timestamp": 7200, "energy_kwh": .6}
+        result = m.counter_window_cost(window, prices)
+        self.assertAlmostEqual(result["estimated_cost_eur"], .12)
+        self.assertIsNone(m.counter_window_cost({**window, "end_timestamp": 7201}, prices))
+        self.assertIsNone(m.counter_window_cost(window, {}))

@@ -60,3 +60,22 @@ def price_at(stamp,forecast,current,current_source):
     if key in forecast:
         return forecast[key],"hourly_index"
     return current,"fixed" if current_source=="fixed" else "current_index_assumed" if current is not None else "unavailable"
+
+
+def counter_window_cost(window, hourly_prices):
+    """Price recorded energy only when one explicit hourly rate covers it."""
+    start = window.get("start_timestamp")
+    end = window.get("end_timestamp")
+    if start is None or end is None or end <= start:
+        return None
+    hour = datetime.fromtimestamp(start, timezone.utc).replace(minute=0, second=0, microsecond=0)
+    if end > (hour + timedelta(hours=1)).timestamp():
+        return None
+    price = hourly_prices.get(hour.isoformat())
+    if price is None:
+        return None
+    return {
+        "hour_start": hour.isoformat(),
+        "marginal_tariff_eur_per_kwh": price,
+        "estimated_cost_eur": window["energy_kwh"] * price,
+    }

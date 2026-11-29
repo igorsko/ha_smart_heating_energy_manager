@@ -142,7 +142,10 @@ def build_intervals(indoor,outdoor,counters,start,end,step_seconds=3600,max_age_
     return result
 
 
-def recent_counter_power(samples, now, max_age=7200, min_interval=1800):
+COUNTER_POWER_MAX_AGE_SECONDS = 7200
+
+
+def recent_counter_power(samples, now, max_age=COUNTER_POWER_MAX_AGE_SECONDS, min_interval=1800):
     """Mean power between actual recorded observations, not an instantaneous reading.
 
     Reject resets, invalid samples, stale endpoints and unchanged counters:

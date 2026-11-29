@@ -70,7 +70,8 @@ class BootstrapTests(unittest.TestCase):
         from types import SimpleNamespace as N
         now=datetime.now(timezone.utc)
         hp={"kind":"heat_pump","technical_configured":False}
-        row=m.heat_pump_live(hp,lambda _:None,7,now,{"power_w":600,"power_entity":"sensor.energy","interval_minutes":60},.3)
+        average = {"power_w":600,"power_entity":"sensor.energy","interval_minutes":60,"end_timestamp":now.timestamp()}
+        row=m.heat_pump_live(hp,lambda _:None,7,now,average,.3)
         self.assertEqual(row["power_source"],"counter_average")
         self.assertAlmostEqual(row["cost_per_hour"],.18)
         self.assertIsNone(row["heat_kw"])
@@ -125,3 +126,20 @@ class BootstrapTests(unittest.TestCase):
         now=datetime.now(timezone.utc)
         for raw,attrs,expected in [("Avvio",{},"starting"),("In Funzione",{},"working"),("Avvio",{"state_code":"2"},"starting"),("unavailable",{"state_code":3},"unknown")]:
             self.assertEqual(m.fuel_live(d,lambda _:N(state=raw,attributes=attrs),now)["operating_status"],expected)
+
+    def test_counter_telemetry_expires_at_observation_age(self):
+        from datetime import datetime, timedelta, timezone
+        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        hp = {"kind": "heat_pump"}
+        average = {"power_w": 600, "power_entity": "sensor.energy", "interval_minutes": 60,
+                   "start_timestamp": now.timestamp() - 3600, "end_timestamp": now.timestamp(),
+                   "energy_kwh": .6}
+        fresh = m.heat_pump_live(hp, lambda _: None, 7, now + timedelta(hours=2), average, .3)
+        self.assertAlmostEqual(fresh["counter_window"]["cost_at_current_tariff_eur"], .18)
+        for offset in (-1, 7201):
+            with self.subTest(offset=offset):
+                row = m.heat_pump_live(hp, lambda _: None, 7, now + timedelta(seconds=offset), average, .3)
+                self.assertEqual(row["power_source"], "unavailable")
+                self.assertIsNone(row["power_w"])
+                self.assertIsNone(row["cost_per_hour"])
+                self.assertIsNone(row["counter_window"])

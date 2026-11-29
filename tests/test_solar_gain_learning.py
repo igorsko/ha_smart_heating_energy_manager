@@ -56,3 +56,18 @@ class SolarGainTests(unittest.TestCase):
 
         self.assertEqual(night, [])
         self.assertEqual(day, [(7200, interval, 1)])
+
+    def test_ineligible_daylight_does_not_displace_validation_samples(self):
+        decay = exp(-.2 / 5)
+        end = 5 + 15 * decay + 1.5 * (1 - decay) / .2
+        eligible = cal.Interval(1, 20, end, 5, 0, 0, 0)
+        heat_pump_on = cal.Interval(1, 20, end, 5, 0, 1, 0)
+        rows = [(i, eligible if i % 2 == 0 and i < 72 else heat_pump_on, 1) for i in range(96)]
+
+        with patch.object(m, "fit", return_value=cal.Fit(200, 5, None, 0, 24)) as fit:
+            result = m.estimate([(47, eligible), (48, eligible)], rows)
+
+        self.assertEqual(fit.call_args.args[0], [eligible])
+        self.assertEqual(result["status"], "validated")
+        self.assertEqual((result["training_samples"], result["samples"]), (24, 12))
+        self.assertAlmostEqual(result["factor"], 1.5)

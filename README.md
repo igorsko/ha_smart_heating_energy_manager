@@ -4,15 +4,15 @@ Experimental Home Assistant integration for comparing heating costs and estimati
 
 License: GPL-3.0-only.
 
-Development roadmap: configurable energy price sources, thermal model, historical calibration, forecasting, and supervised control.
+Development roadmap: consolidate historical evidence, validate energy forecasts, apply validated adaptive models, simulate dispatch, then introduce supervised control.
 
 ## Dedicated panel
 
-After integration setup, Smart Heating appears in the Home Assistant sidebar at `/smart-heating-energy-manager`. It shows live temperatures, estimated heat demand, electricity price, recommended generator, generator comparison and calibration diagnostics, using registry-resolved entities. The interface follows Home Assistant theme and supports Italian and English. Hide it via integration Options → Display. No external cards are required. The panel is advisory only and never operates appliances. Area discovery and editable thermometer/heating-source mappings are available. Per-zone calibration, PV/battery and historical graphs remain pending. Runtime verification on Home Assistant is pending.
+After integration setup, Smart Heating appears in the Home Assistant sidebar at `/smart-heating-energy-manager`. It shows live temperatures, estimated heat demand, electricity price, recommended generator, generator comparison and calibration diagnostics, using registry-resolved entities. The interface follows Home Assistant theme and supports Italian and English. Hide it via integration Options → Display. No external cards are required. The panel is advisory only and never operates appliances. Area discovery and editable thermometer/heating-source mappings are available. Per-zone apparent cooling estimates, PV/battery telemetry, historical graphs and prospective forecast diagnostics are available. Full inter-zone thermal identification and automatic control remain unimplemented; runtime validation depends on installation data.
 
 ## Area-first setup
 
-Initial setup requires no parameters. The panel discovers Home Assistant areas and proposes temperature sensors and heating-capable climate entities, respecting entity-level area assignments before device-level assignments. Open integration Options → Heating zones to confirm or change each area's thermometer and heating sources. Shared heating sources can be assigned to multiple areas. Switches and scripts can be selected manually. These mappings are advisory and do not automatically create calibrated generator models. Missing prices and heat loss remain unknown, not zero. Building-level historical calibration still requires a reference indoor/outdoor sensor and configured energy sources; automatic per-zone learning is not yet implemented.
+Initial setup requires no parameters. The panel discovers Home Assistant areas and proposes temperature sensors and heating-capable climate entities, respecting entity-level area assignments before device-level assignments. Open integration Options → Heating zones to confirm or change each area's thermometer and heating sources. Shared heating sources can be assigned to multiple areas. Switches and scripts can be selected manually. These mappings are advisory and do not automatically create calibrated generator models. Missing prices and heat loss remain unknown, not zero. Building-level calibration uses the selected indoor zone reference, outdoor temperature and resolved energy sources. Independent per-zone cooling estimates require sufficient confirmed-off nighttime history.
 
 ## Electrical calibration sources (0.3.10)
 
@@ -115,3 +115,7 @@ Stores first-issued temperature scenarios and hourly gross PV predictions. Compa
 The diagnostic JSON includes the recorded counter window and its electrical energy when heat-pump power is averaged from a counter. The same interval is repriced at the current tariff for comparison; historical billing requires historical prices. / Il JSON diagnostico riporta intervallo e consumo del contatore. Il costo dell’intervallo usa la tariffa attuale come riferimento; per il costo storico servono le tariffe storiche.
 
 The export uses explicit hourly rates and current contract settings to estimate a counter window's marginal cost. Equal rates give a single estimate. Different rates give lower and upper cost bounds, since total counter energy has no hourly breakdown. Incomplete rate coverage yields neither. / L’export usa tariffe orarie esplicite e condizioni contrattuali attuali. A tariffa uniforme mostra una stima singola, mentre con tariffe diverse mostra un costo minimo e massimo. Se manca una tariffa, l’export omette il calcolo.
+
+### Consolidated diagnostics (0.3.32)
+
+Reports overlapping and exclusive historical interval blockers for each generator and indoor/outdoor temperature reference, including when a generator has no recorded source. Exclusive counts identify intervals recoverable by resolving just one missing source; they do not guarantee model identification. Diagnostic JSON includes generator IDs, selected calibration input evidence, energy flows and economic comparison parameters. No changes to control or calibration thresholds. / Diagnostica consolidata: cause di esclusione per sorgente, intervalli recuperabili e dati energetici ed economici nell’export. Verifica reale ancora necessaria.

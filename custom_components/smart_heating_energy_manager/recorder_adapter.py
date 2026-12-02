@@ -287,3 +287,23 @@ async def hourly_pv_actuals(hass,meters,targets):
                 result[target.isoformat()]=sum(values)
         return result
     return await get_instance(hass).async_add_executor_job(calculate)
+
+
+async def hourly_dispatch_actuals(hass,mapping,targets):
+    """Compare counter deltas only; reject stale, missing and reset observations."""
+    from .forecast_validation import timestamp
+    stamps=[t for v in targets if (t:=timestamp(v)) is not None]
+    if not stamps or not mapping or "recorder" not in hass.config.components:
+        return {}
+    ids=list({v["entity"] for v in mapping.values()})
+    def calculate():
+        states=get_significant_states(hass,min(stamps)-timedelta(minutes=70),max(stamps),entity_ids=ids,include_start_time_state=True,significant_changes_only=False,minimal_response=False,no_attributes=False)
+        series={}
+        for key,source in mapping.items():
+            samples=states.get(source["entity"],[])
+            if source["unit"]=="kg":
+                series[key]=Series([Sample(s.last_updated.timestamp(),finite(s.state) if s.attributes.get("unit_of_measurement")=="kg" else None) for s in samples])
+            else:
+                series[key]=_series(samples,"energy")
+        return {t.isoformat():{key:s.counter_delta(t.timestamp()-3600,t.timestamp(),600) for key,s in series.items()} for t in stamps}
+    return await get_instance(hass).async_add_executor_job(calculate)

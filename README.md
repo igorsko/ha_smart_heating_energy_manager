@@ -123,3 +123,7 @@ Reports overlapping and exclusive historical interval blockers for each generato
 ### Native mobile navigation (0.3.33)
 
 The panel provides an accessible Home Assistant sidebar toggle in narrow layouts and when the main menu is hidden. It dispatches the native `hass-toggle-menu` event and keeps the header visible while scrolling, without intercepting swipe gestures. / Il pulsante hamburger apre il menu principale di Home Assistant; non intercetta i gesti del telefono.
+
+### Conditional energy and cost comparison (0.3.34)
+
+Stores first-issued hourly advisory dispatch separately from observed generator counter deltas. Only matching source identities and fresh counter endpoints are accepted; missing/reset data expire, shared counters are excluded. WiNET mass and vendor electrical counters may be estimates. Costs are repriced at the frozen issued tariff, not actual bills; PV, battery, auxiliary consumption and actual tariff deviations are not allocated. Unplanned consumption and input deviations are not causal thermal-model errors. Requires enabled historical learning. / Confronto condizionale dei consumi e costi per generatore, senza controllo automatico.

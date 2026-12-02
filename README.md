@@ -119,3 +119,7 @@ The export uses explicit hourly rates and current contract settings to estimate 
 ### Consolidated diagnostics (0.3.32)
 
 Reports overlapping and exclusive historical interval blockers for each generator and indoor/outdoor temperature reference, including when a generator has no recorded source. Exclusive counts identify intervals recoverable by resolving just one missing source; they do not guarantee model identification. Diagnostic JSON includes generator IDs, selected calibration input evidence, energy flows and economic comparison parameters. No changes to control or calibration thresholds. / Diagnostica consolidata: cause di esclusione per sorgente, intervalli recuperabili e dati energetici ed economici nell’export. Verifica reale ancora necessaria.
+
+### Native mobile navigation (0.3.33)
+
+The panel provides an accessible Home Assistant sidebar toggle in narrow layouts and when the main menu is hidden. It dispatches the native `hass-toggle-menu` event and keeps the header visible while scrolling, without intercepting swipe gestures. / Il pulsante hamburger apre il menu principale di Home Assistant; non intercetta i gesti del telefono.

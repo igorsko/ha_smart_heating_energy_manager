@@ -8,6 +8,13 @@ def sources(devices, read):
     result={}
     owners={}
     for key,g in devices.items():
+        if g.get("kind") not in ("fuel","heat_pump","resistance") or not g.get("enabled",True):
+            continue
+        for entity in set(filter(None,[g.get("energy_entity"),g.get("fuel_mass_entity"),*g.get("energy_alternatives",[])])):
+            owners.setdefault(entity,set()).add(key)
+    for key,g in devices.items():
+        if not g.get("enabled",True) or g.get("kind") not in ("fuel","heat_pump","resistance"):
+            continue
         kind=g.get("kind")
         field="fuel_mass_entity" if kind=="fuel" else "energy_entity"
         entity=g.get(field)
@@ -18,9 +25,10 @@ def sources(devices, read):
         if unit not in (("kg",) if kind=="fuel" else ("Wh","kWh","MWh")):
             continue
         row={"entity":entity,"kind":kind,"unit":"kg" if kind=="fuel" else "kWh",
-             "estimated":bool(g.get("fuel_mass_estimated")) if kind=="fuel" else True}
+             "estimated":bool(g.get("fuel_mass_estimated")) if kind=="fuel" else True,
+             "fuel_rate":number(g.get("fuel_price"))/number(g.get("fuel_quantity")) if kind=="fuel" and number(g.get("fuel_price")) is not None and (number(g.get("fuel_quantity")) or 0)>0 and g.get("fuel_mass_unit","kg")=="kg" else None}
         result[key]=row
-        owners.setdefault(entity,[]).append(key)
+
     return {k:v for k,v in result.items() if len(owners[v["entity"]])==1}
 
 def identity(mapping):
@@ -41,7 +49,7 @@ def issue(rows,now,mapping,plan):
             quantity=number(p.get("fuel_kg") if source["kind"]=="fuel" else p.get("electricity_kwh")) if selected else 0
             if quantity is None or quantity<0:
                 continue
-            rate=number(p.get("fuel_price_per_kg") if source["kind"]=="fuel" else p.get("electricity_price"))
+            rate=number((p.get("fuel_price_per_kg") if selected else source.get("fuel_rate")) if source["kind"]=="fuel" else p.get("electricity_price"))
             k=(ref,end.isoformat(),key)
             if k in keys:
                 continue
@@ -81,6 +89,9 @@ def summarize(rows,mapping):
                      "predicted":sum(r["prediction"] for r in observed) if observed else None,
                      "observed":sum(r["actual"] for r in observed) if observed else None,
                      "unplanned_intervals":sum(not r["selected"] and r["actual"]>0 for r in observed),
+                     "deviation":sum(r["actual"]-r["prediction"] for r in observed) if observed else None,
+                     "deviation_percent":100*sum(r["actual"]-r["prediction"] for r in observed)/sum(r["prediction"] for r in observed) if sum(r["prediction"] for r in observed)>0 else None,
+                     "price_sources":sorted({r.get("price_source") or "unknown" for r in rated}),
                      "priced_samples":len(rated),
                      "planned_cost_eur":sum(r["prediction"]*r["rate"] for r in rated) if rated else None,
                      "observed_at_issued_rate_eur":sum(r["actual"]*r["rate"] for r in rated) if rated else None,

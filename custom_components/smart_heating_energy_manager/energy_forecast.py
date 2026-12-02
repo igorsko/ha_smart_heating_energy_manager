@@ -105,6 +105,9 @@ class EnergyForecast(SensorEntity):
         from .recorder_adapter import hourly_dispatch_actuals
         from homeassistant.helpers import entity_registry as er
         resolved,_=calibration_inputs(self.config.get("generators",{}),er.async_get(self.hass).entities.values(),self.hass.states.get)
+        from .bootstrap import winnet_parameters
+        entries=list(er.async_get(self.hass).entities.values())
+        resolved={k:winnet_parameters(v,entries,self.hass.states.get) for k,v in resolved.items()}
         mapping=sources(resolved,self.hass.states.get)
         ref=identity(mapping)
         targets={r["target"] for r in self._dispatch_rows if r.get("status")=="pending" and r.get("reference")==ref and (t:=timestamp(r.get("target"))) and timedelta(minutes=10)<=now-t<=timedelta(hours=6)}
@@ -260,7 +263,7 @@ class EnergyForecast(SensorEntity):
                         chosen=next((g for g in gs if g.identifier==row["generator"]),None)
                         electric=row["heat_kw"]/chosen.efficiency if chosen and chosen.kind!="fuel" else None
                         row["electricity_kwh"]=round(electric,3) if electric is not None else 0 if chosen or row["heat_kw"]==0 else None
-                        fuel_mass=devices.get(row["generator"],{}).get("fuel_mass_unit")
+                        fuel_mass=devices.get(row["generator"],{}).get("fuel_mass_unit","kg")
                         is_mass=chosen and chosen.kind=="fuel" and fuel_mass=="kg"
                         row["fuel_kg"]=row["heat_kw"]/(chosen.efficiency*chosen.fuel_energy_kwh) if is_mass else None
                         row["fuel_price_per_kg"]=chosen.fuel_price/chosen.fuel_quantity if is_mass else None

@@ -95,6 +95,7 @@ async def async_calibrate(hass, config):
         quality={"temperature":{e:temperature_coverage(_series(states.get(e,[]),"temperature"),start.timestamp(),end.timestamp(),step,age) for e in indoor_ids+[outdoor_id]},
                  "expected_intervals":int((end-start).total_seconds()//step)}
         counters,diagnostics,used=[],{},set()
+        by_generator={}
         cooling_off={}
         for key,g in devices:
             choices=[]
@@ -175,6 +176,7 @@ async def async_calibrate(hass, config):
                 diagnostics[key].update(source=selected[0][0] if len(selected)==1 else "interval_fallback",entity=", ".join(dict.fromkeys(item[1] for item in selected)))
                 diagnostics[key]["coverage"]["combined"] = round(_coverage(combined,start.timestamp(),end.timestamp(),step,age),3)
                 counters.append((g["kind"],combined))
+                by_generator[key]=combined
         from .passive_cooling import collect, analyze
         sun=ConfirmedOffSeries([Sample(s.last_updated.timestamp(),0. if s.state=="below_horizon" else 1. if s.state=="above_horizon" else None) for s in states.get("sun.sun",[])])
         def cooling_report(temperatures):
@@ -203,6 +205,10 @@ async def async_calibrate(hass, config):
         }
         solar = {"status": "configure_pv_source", **solar_source}
         quality["generator_coverage"] = {key: row["coverage"].get("combined", 0) for key, row in diagnostics.items()}
+        from .coverage_diagnostics import coverage_report
+        joint=coverage_report(indoor,outdoor,by_generator,start.timestamp(),end.timestamp(),step,age,[key for key,_ in devices])
+        quality["interval_blockers"]=joint
+        quality["joint_temperature_intervals"]=joint["temperature_complete"]
         quality["missing_generator_history"] = [key for key, row in diagnostics.items() if row["source"] is None]
         if quality["missing_generator_history"]:
             quality.update(complete_intervals=0,complete_fraction=0)

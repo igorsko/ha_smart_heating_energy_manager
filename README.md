@@ -127,3 +127,7 @@ The panel provides an accessible Home Assistant sidebar toggle in narrow layouts
 ### Conditional energy and cost comparison (0.3.34)
 
 Stores first-issued hourly advisory dispatch separately from observed generator counter deltas. Only matching source identities and fresh counter endpoints are accepted; missing/reset data expire, shared counters are excluded. WiNET mass and vendor electrical counters may be estimates. Costs are repriced at the frozen issued tariff, not actual bills; PV, battery, auxiliary consumption and actual tariff deviations are not allocated. Unplanned consumption and input deviations are not causal thermal-model errors. Requires enabled historical learning. / Confronto condizionale dei consumi e costi per generatore, senza controllo automatico.
+
+### Adaptive COP (0.3.35)
+
+With learned parameters enabled, a validated dynamic COP curve can inform economics, live thermal estimates and hourly advisory forecasts for a single configured heat pump. Manual parameters retain priority; interpolation is limited to adjacent supported bins. No extrapolation or attribution of aggregate curves to multiple heads. Old calibration records require recalibration to supply the curve. / COP dinamico validato applicato solo a una singola pompa di calore, senza comandi ai dispositivi.

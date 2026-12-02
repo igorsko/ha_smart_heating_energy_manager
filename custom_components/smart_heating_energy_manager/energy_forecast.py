@@ -31,6 +31,8 @@ class EnergyForecast(SensorEntity):
         self._base_profile={}
         self._profile_date=None
         self._validation_rows=[]
+        self._dispatch_rows=[]
+        self._dispatch_store=None
         self._validation_store=None
         self._validation_lock=None
     async def async_added_to_hass(self):
@@ -39,6 +41,9 @@ class EnergyForecast(SensorEntity):
         from homeassistant.helpers.storage import Store
         self._validation_lock=asyncio.Lock()
         self._validation_store=Store(self.hass,1,f"{DOMAIN}.{self.entry_id}.forecasts")
+        self._dispatch_store=Store(self.hass,1,f"{DOMAIN}.{self.entry_id}.dispatch")
+        dispatch_saved=await self._dispatch_store.async_load()
+        self._dispatch_rows=dispatch_saved if isinstance(dispatch_saved,list) else []
         saved=await self._validation_store.async_load()
         self._validation_rows=saved if isinstance(saved,list) else []
         self.async_on_remove(async_track_time_interval(self.hass,self._observe_forecasts,timedelta(minutes=2)))
@@ -92,6 +97,27 @@ class EnergyForecast(SensorEntity):
             except Exception:
                 _LOGGER.exception("PV forecast verification history unavailable")
         observe_pv(self._validation_rows,now,reference,actuals)
+
+    async def _verify_dispatch(self,now,plan):
+        from .dispatch_validation import sources,identity,issue,observe,summarize
+        from .forecast_validation import timestamp
+        from .calibration_inputs import calibration_inputs
+        from .recorder_adapter import hourly_dispatch_actuals
+        from homeassistant.helpers import entity_registry as er
+        resolved,_=calibration_inputs(self.config.get("generators",{}),er.async_get(self.hass).entities.values(),self.hass.states.get)
+        mapping=sources(resolved,self.hass.states.get)
+        ref=identity(mapping)
+        targets={r["target"] for r in self._dispatch_rows if r.get("status")=="pending" and r.get("reference")==ref and (t:=timestamp(r.get("target"))) and timedelta(minutes=10)<=now-t<=timedelta(hours=6)}
+        actuals={}
+        if targets:
+            try:
+                actuals=await hourly_dispatch_actuals(self.hass,mapping,targets)
+            except Exception:
+                _LOGGER.exception("Dispatch counter history unavailable")
+        self._dispatch_rows=observe(self._dispatch_rows,now,mapping,actuals)
+        issue(self._dispatch_rows,now,mapping,plan)
+        await self._dispatch_store.async_save(self._dispatch_rows)
+        return summarize(self._dispatch_rows,mapping)
 
     def read(self,key,power=False):
         entity=self.config.get(key)
@@ -234,6 +260,10 @@ class EnergyForecast(SensorEntity):
                         chosen=next((g for g in gs if g.identifier==row["generator"]),None)
                         electric=row["heat_kw"]/chosen.efficiency if chosen and chosen.kind!="fuel" else None
                         row["electricity_kwh"]=round(electric,3) if electric is not None else 0 if chosen or row["heat_kw"]==0 else None
+                        fuel_mass=devices.get(row["generator"],{}).get("fuel_mass_unit")
+                        is_mass=chosen and chosen.kind=="fuel" and fuel_mass=="kg"
+                        row["fuel_kg"]=row["heat_kw"]/(chosen.efficiency*chosen.fuel_energy_kwh) if is_mass else None
+                        row["fuel_price_per_kg"]=chosen.fuel_price/chosen.fuel_quantity if is_mass else None
                         row["fuel_cost"]=row["cost_per_hour"] if chosen and chosen.kind=="fuel" else 0 if chosen or row["heat_kw"]==0 else None
                         row["potential_solar_overlap_kwh"]=round(min(electric,pv),3) if electric is not None and pv is not None else None
                         row["generator_name"]=devices.get(row["generator"],{}).get("name")
@@ -310,6 +340,7 @@ class EnergyForecast(SensorEntity):
                 issue(self._validation_rows,issued,reference,attrs["forecast"],attrs.get("thermal_prediction",{}),scenario_indoor,attrs["solar_forecast"],pv_ref)
                 await self._validation_store.async_save(self._validation_rows)
                 attrs["forecast_validation"]=summarize(self._validation_rows,reference,pv_ref)
+                attrs["dispatch_validation"]=await self._verify_dispatch(issued,attrs["plan"])
         self._attr_native_value=status
         self._forecast_attrs=attrs
         self._attr_extra_state_attributes={**self._forecast_attrs,**self._live_attrs}

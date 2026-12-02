@@ -7,6 +7,23 @@ class SmartHeatingPanel extends HTMLElement {
   constructor() { super(); this.attachShadow({mode:"open"}); this._page="overview"; this._zones={}; this._editing=null; this._notice=""; this._history={}; this._historyPending=new Set(); this._calibrationPending=new Set(); this._calibrationResults={}; }
   set hass(value) { this._hass=value; if (!this._editing) this.render(); }
   set panel(value) { if (this._panel !== value) this._zones={}; this._panel=value; if (!this._editing) this.render(); }
+  set narrow(value) {
+    this._narrow=Boolean(value);
+    this.updateNavigation();
+  }
+  set showMenu(value) {
+    this._showMenu=Boolean(value);
+    this.updateNavigation();
+  }
+  updateNavigation() {
+    const header=this.shadowRoot?.querySelector("header");
+    const button=this.shadowRoot?.querySelector("[data-ha-menu]");
+    if (header) header.classList.toggle("narrow",!!this._narrow);
+    if (button) button.classList.toggle("menu-visible",!!this._narrow||this._showMenu===false);
+  }
+  toggleHomeAssistantMenu() {
+    this.dispatchEvent(new CustomEvent("hass-toggle-menu",{bubbles:true,composed:true}));
+  }
   connectedCallback() { this.render(); }
   openZone(entry,area) {
     this._editing={entry,area};
@@ -86,7 +103,7 @@ class SmartHeatingPanel extends HTMLElement {
     });
     const cal=states[ids.calibration];
     const energy=states[ids.energy_forecast]?.attributes||{};
-    return {schema_version:1,integration_version:"0.3.32",snapshot_at:a.snapshot_at??null,exported_at:new Date().toISOString(),generators,energy:pick(energy,["pv_kw","home_kw","grid_net_kw","battery_net_kw","battery_magnitude_kw","battery_soc","battery_capacity_kwh","energy_origins","energy_flow_origins","energy_power_entities","pv_manual_conflict"]),economic_comparison:(a.economic_comparison||[]).map(row=>pick(row,["id","cost","source","parameters","estimated_burning_cost_per_hour"])),forecast_validation:states[ids.energy_forecast]?.attributes?.forecast_validation||{},model:pick(a,["indoor_sensor_count","indoor_sensor_total","outdoor_sensor","diagnostic","thermal_model","loss_w_k","effective_capacity_kwh_k","capacity_origin","learned_cop","model_readiness"]),calibration:{status:cal?.state??null,...pick(cal?.attributes,["quality","inputs","fit","validation","intervals","calculated_at","generators","indoor_reference","outdoor_reference","passive_cooling","zone_cooling","cooling_consistency","dynamic_cop","shared_heat_pump_sources","passive_solar"])}};
+    return {schema_version:1,integration_version:"0.3.33",snapshot_at:a.snapshot_at??null,exported_at:new Date().toISOString(),generators,energy:pick(energy,["pv_kw","home_kw","grid_net_kw","battery_net_kw","battery_magnitude_kw","battery_soc","battery_capacity_kwh","energy_origins","energy_flow_origins","energy_power_entities","pv_manual_conflict"]),economic_comparison:(a.economic_comparison||[]).map(row=>pick(row,["id","cost","source","parameters","estimated_burning_cost_per_hour"])),forecast_validation:states[ids.energy_forecast]?.attributes?.forecast_validation||{},model:pick(a,["indoor_sensor_count","indoor_sensor_total","outdoor_sensor","diagnostic","thermal_model","loss_w_k","effective_capacity_kwh_k","capacity_origin","learned_cop","model_readiness"]),calibration:{status:cal?.state??null,...pick(cal?.attributes,["quality","inputs","fit","validation","intervals","calculated_at","generators","indoor_reference","outdoor_reference","passive_cooling","zone_cooling","cooling_consistency","dynamic_cop","shared_heat_pump_sources","passive_solar"])}};
   }
   async exportDiagnostics(entryId, copy) {
     const entry=(this._panel.config?.installations||[]).find(e=>e.id===entryId);
@@ -335,6 +352,13 @@ class SmartHeatingPanel extends HTMLElement {
       :host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);font-family:var(--paper-font-body1_-_font-family,system-ui);min-height:100vh}
       main{max-width:1400px;margin:auto;padding:clamp(12px,3vw,32px)} header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap} h1{font-size:clamp(22px,3vw,32px);margin:0} h2{font-size:17px;margin:0 0 14px} p,small{color:var(--secondary-text-color)} nav{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0} button,a{font:inherit;color:var(--primary-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:10px;padding:10px 14px;cursor:pointer} button[aria-current=true]{background:var(--primary-color);color:var(--text-primary-color,#fff)} article{background:var(--ha-card-background,var(--card-background-color));border:1px solid var(--divider-color);border-radius:12px;padding:16px;min-width:0;margin-bottom:12px} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px} .grid article{margin:0} strong{display:block;font-size:22px;margin-top:8px;overflow-wrap:anywhere} table{width:100%;border-collapse:collapse;text-align:left} th,td{padding:12px 4px;border-bottom:1px solid var(--divider-color);overflow-wrap:anywhere} section{margin-bottom:24px} .mode{color:var(--secondary-text-color);font-size:14px} .grid+article{margin-top:12px}  .overlay{position:fixed;inset:0;background:#0008;z-index:100;display:grid;place-items:center;padding:16px}.dialog{background:var(--card-background-color);border-radius:14px;padding:24px;width:min(480px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box}.dialog select,.dialog input[name=thermal_group]{display:block;width:100%;padding:10px;margin:8px 0;background:var(--card-background-color);color:var(--primary-text-color)}.choices{max-height:40vh;overflow:auto}.choices label{display:block;padding:8px}.dialog footer{display:flex;justify-content:flex-end;gap:8px}.error{color:var(--error-color)} 
       main{max-width:1800px} header h1{display:flex;align-items:center;gap:10px} header h1 ha-icon{color:#f59e42;--mdc-icon-size:32px}
+      .heading-row{display:flex;align-items:center;gap:8px;min-width:0}
+      header{position:sticky;top:0;z-index:5;background:var(--primary-background-color);padding:10px 0}
+      header .ha-menu{display:none;align-items:center;justify-content:center;flex:0 0 48px;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--primary-text-color);touch-action:manipulation}
+      header .ha-menu.menu-visible{display:inline-flex}
+      header .ha-menu:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+      header.narrow h1{font-size:20px;line-height:1.2}
+      @media(max-width:650px){header .ha-menu{display:inline-flex}header h1{font-size:20px;line-height:1.2}header .mode{font-size:12px}header{gap:4px}}
       .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
       .kpi{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color);min-width:0}
       .kpi ha-icon{color:var(--tone);--mdc-icon-size:32px}.kpi strong{font-size:clamp(15px,1.6vw,24px);margin-top:4px}.kpi small{font-size:12px}.blue{--tone:#48b8ed}.orange{--tone:#f59e42}.green{--tone:#50c879}.purple{--tone:#b38af3}
@@ -344,9 +368,11 @@ class SmartHeatingPanel extends HTMLElement {
       @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard .tariffs,.dashboard .learning,.dashboard .energy,.dashboard .actions{grid-column:auto;grid-row:auto}.dashboard .history{grid-column:1 / -1}}
       @media(max-width:650px){main{padding:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:10px;gap:7px}.kpi ha-icon{--mdc-icon-size:24px}.dashboard{grid-template-columns:1fr}.dashboard .history{grid-column:auto}nav{margin:14px 0}.rank{flex-wrap:wrap}}
       </style>
-      <main><header><h1><ha-icon icon="mdi:fire"></ha-icon>Smart Heating Energy Manager</h1><span class="mode">● ${tr("Modalità consultiva · controllo disattivato","Advisory mode · control disabled")}</span></header>
+      <main><header><div class="heading-row"><button type="button" class="ha-menu" data-ha-menu aria-label="${html(tr("Apri o chiudi il menu di Home Assistant","Toggle Home Assistant menu"))}" title="${html(tr("Menu Home Assistant","Home Assistant menu"))}"><ha-icon icon="mdi:menu"></ha-icon></button><h1><ha-icon icon="mdi:fire"></ha-icon>Smart Heating Energy Manager</h1></div><span class="mode">● ${tr("Modalità consultiva · controllo disattivato","Advisory mode · control disabled")}</span></header>
       <nav>${pages.map(([k,t])=>'<button data-page="'+k+'" aria-current="'+(k===this._page)+'">'+html(t)+'</button>').join("")}</nav>
       ${this._notice?'<p role="status">'+html(this._notice)+'</p>':""}${sections||'<p>'+tr("Nessun impianto disponibile","No installation available")+'</p>'}</main>${modal}`;
+    this.updateNavigation();
+    this.shadowRoot.querySelector("[data-ha-menu]")?.addEventListener("click",()=>this.toggleHomeAssistantMenu());
     this.shadowRoot.querySelectorAll("button[data-page]").forEach(b=>b.addEventListener("click",()=>{this._page=b.dataset.page;this.render();}));
     this.shadowRoot.querySelectorAll("[data-export]").forEach(b=>b.addEventListener("click",()=>this.exportDiagnostics(b.dataset.export,false)));
     this.shadowRoot.querySelectorAll("[data-copy-diagnostics]").forEach(b=>b.addEventListener("click",()=>this.exportDiagnostics(b.dataset.copyDiagnostics,true)));

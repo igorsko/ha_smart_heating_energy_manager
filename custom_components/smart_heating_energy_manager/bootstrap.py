@@ -75,6 +75,10 @@ def effective_cop(data,outdoor=None):
         return value,origin
     if ready(data):
         return value,'manual'
+    from .learned import dynamic_cop_at
+    dynamic=dynamic_cop_at(data.get('_learned_dynamic_cop'),outdoor)
+    if dynamic is not None:
+        return dynamic,'learned_dynamic'
     if data.get('_learned_cop') is not None:
         return data['_learned_cop'],'learned'
     return value,'estimated'

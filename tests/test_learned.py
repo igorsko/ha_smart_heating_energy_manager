@@ -53,3 +53,18 @@ class LearnedTests(unittest.TestCase):
         self.result["validation"]["training_cop"]=3.1
         config["generators"]["hp2"]={"kind":"heat_pump"}
         self.assertEqual(m.cop_context(config,m.accepted(self.result,config))["scope"],"aggregate")
+
+    def test_dynamic_curve_gate_and_interpolation(self):
+        config={**self.config,"apply_learned":True,"generators":{"hp":{"kind":"heat_pump"}}}
+        self.result["validation"]={"status":"evaluated","mae_c":.2,"rmse_c":.3,"bias_c":.1,"baseline_mae_c":.4,"samples":12,"training_samples":24}
+        self.result["dynamic_cop"]={"status":"validated","method":"independent_non_hp_model_chronological_holdout","points":[[2.5,2],[7.5,3],[17.5,4]],"mae_c":.2,"rmse_c":.3,"bias_c":.1,"constant_baseline_mae_c":.4,"samples":12,"training_samples":24}
+        record=m.accepted(self.result,config)
+        curve=m.dynamic_curve(config,record)
+        self.assertAlmostEqual(m.dynamic_cop_at(curve,5),2.5)
+        self.assertIsNone(m.dynamic_cop_at(curve,10))
+        self.assertIsNone(m.dynamic_cop_at(curve,-2))
+        self.assertIsNone(m.dynamic_curve({**config,"apply_learned":False},record))
+        multi={**config,"generators":{"hp":{"kind":"heat_pump"},"hp2":{"kind":"heat_pump","enabled":False}}}
+        self.assertIsNone(m.dynamic_curve(multi,m.accepted(self.result,multi)))
+        self.result["dynamic_cop"]["mae_c"]=.6
+        self.assertIsNone(m.dynamic_curve(config,m.accepted(self.result,config)))

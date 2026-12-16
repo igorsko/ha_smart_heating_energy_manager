@@ -52,3 +52,33 @@ class ConfiguratorFieldsTests(unittest.TestCase):
         self.assertEqual(m["mapping_preferences"]({"power_entity":"sensor.manual"},{"power_entity":"sensor.manual"},auto,visible),{"power_entity":"sensor.manual"})
         for kind in ("fuel","resistance"):
             self.assertIn("state_entity",m["generator_fields"](kind))
+
+    def test_basic_generator_form_executes_without_technical_discovery(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import sys
+        import runpy
+        tree=ast.parse((ROOT/"config_flow.py").read_text())
+        node=next(n for n in ast.walk(tree) if isinstance(n,ast.AsyncFunctionDef) and n.name=="_simple_generator")
+        def field(key, **kwargs):
+            return key
+        vol=SimpleNamespace(Optional=field,Required=field,Schema=lambda x:x)
+        selector=SimpleNamespace(EntitySelector=lambda x:x,EntitySelectorConfig=lambda **x:x,
+            SelectSelector=lambda x:x,SelectSelectorConfig=lambda **x:x,
+            SelectSelectorMode=SimpleNamespace(DROPDOWN="dropdown"))
+        ns={"vol":vol,"selector":selector,"__name__":"flow_test.config_flow","__package__":"flow_test"}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),"<flow>","exec"),ns)
+        onboarding=SimpleNamespace(merge_basic=runpy.run_path(str(ROOT/"onboarding.py"))["merge_basic"])
+        flow=SimpleNamespace(devices={},hass=SimpleNamespace(states=SimpleNamespace(get=lambda e:SimpleNamespace(name="Heater"))),
+            async_show_form=lambda **kw:kw,_save=lambda:True)
+        with patch.dict(sys.modules,{"flow_test.onboarding":onboarding}):
+            method=ns["_simple_generator"]
+            for step in ("add_generator","edit_details","confirm_discovery"):
+                form=asyncio.run(method(flow,step,None,"a",{}))
+                self.assertEqual(form["step_id"],step)
+                self.assertEqual(set(form["data_schema"]),{"control_entity","kind","name"})
+            self.assertTrue(asyncio.run(method(flow,"add_generator",{"kind":"resistance","control_entity":"climate.heater"},"a",{})))
+            self.assertEqual(flow.devices["a"]["control_entity"],"climate.heater")
+            form=asyncio.run(method(flow,"add_generator",{"kind":"resistance","control_entity":"climate.heater"},"b",{}))
+            self.assertEqual(form["errors"],{"base":"invalid_generator"})

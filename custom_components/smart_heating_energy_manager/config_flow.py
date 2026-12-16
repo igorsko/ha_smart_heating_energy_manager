@@ -182,13 +182,10 @@ class DeviceOptionsFlow(config_entries.OptionsFlow):
 
     async def _simple_generator(self,step,user_input,key,old):
         from .onboarding import merge_basic
-        from homeassistant.helpers import entity_registry as er
         errors={}
         if user_input is not None:
             try:
                 entity=user_input.get("control_entity")
-                registry=er.async_get(self.hass)
-                record=registry.async_get(entity) if entity else None
                 state=self.hass.states.get(entity) if entity else None
                 name=user_input.get("name","").strip() or (state.name if state else entity)
                 if not name:
@@ -206,7 +203,7 @@ class DeviceOptionsFlow(config_entries.OptionsFlow):
             vol.Required("kind",default=defaults.get("kind","heat_pump")):selector.SelectSelector(selector.SelectSelectorConfig(options=["heat_pump","resistance","fuel"],translation_key="generator_kind",mode=selector.SelectSelectorMode.DROPDOWN)),
             vol.Optional("name",description={"suggested_value":defaults["name"]} if defaults.get("name") else {}):str,
         })
-        return self.async_show_form(step_id=step,data_schema=schema,errors=errors,description_placeholders={"automatic_entities":", ".join(f"{v}" for k,v in automatic.items() if k in ENTITY_FIELDS and v and not old.get(k)) or "—","alternative_entities":", ".join(automatic.get("energy_alternatives",[])) or "—"})
+        return self.async_show_form(step_id=step,data_schema=schema,errors=errors)
 
     async def _generator_form(self, step, user_input, key, old):
         errors = {}

@@ -82,3 +82,21 @@ class ConfiguratorFieldsTests(unittest.TestCase):
             self.assertEqual(flow.devices["a"]["control_entity"],"climate.heater")
             form=asyncio.run(method(flow,"add_generator",{"kind":"resistance","control_entity":"climate.heater"},"b",{}))
             self.assertEqual(form["errors"],{"base":"invalid_generator"})
+
+
+    def test_external_meter_validation(self):
+        import runpy
+        from types import SimpleNamespace
+        validate=runpy.run_path(str(ROOT/"config_fields.py"))["validate_meter_mappings"]
+        states={"sensor.external_energy":SimpleNamespace(attributes={"unit_of_measurement":"kWh"}),
+                "sensor.external_power":SimpleNamespace(attributes={"unit_of_measurement":"W"})}
+        mapping={"control_entity":"climate.heater","energy_entity":"sensor.external_energy",
+                 "power_entity":"sensor.external_power"}
+        validate("a",mapping,{"a":mapping},states.get)
+        with self.assertRaises(ValueError):
+            validate("b",mapping,{"a":mapping},states.get)
+        with self.assertRaises(ValueError):
+            validate("a",{"energy_entity":"sensor.external_power"},{},states.get)
+        with self.assertRaises(ValueError):
+            validate("a",{"power_entity":"switch.relay"},{},states.get)
+        validate("a",mapping,{},lambda _:None)

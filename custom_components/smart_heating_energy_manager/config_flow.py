@@ -208,7 +208,7 @@ class DeviceOptionsFlow(config_entries.OptionsFlow):
     async def _generator_form(self, step, user_input, key, old):
         errors = {}
         kind=old.get("kind","heat_pump")
-        from .config_fields import generator_fields, mapping_preferences, ENTITY_FIELDS
+        from .config_fields import generator_fields, mapping_preferences, ENTITY_FIELDS, validate_meter_mappings
         from .calibration_inputs import calibration_inputs
         from .bootstrap import declared_capacity, winnet_parameters
         from homeassistant.helpers import entity_registry as er
@@ -232,6 +232,7 @@ class DeviceOptionsFlow(config_entries.OptionsFlow):
                     user_input[field]=0.0 if field=="fuel_price" else 1.0
             try:
                 effective={**automatic,**user_input}
+                validate_meter_mappings(key, user_input, self.devices, read)
                 Generator(key, user_input["kind"], user_input["efficiency"],
                           user_input["capacity_kw"], user_input["fuel_price"],
                           user_input["fuel_quantity"], user_input["fuel_energy_kwh"])

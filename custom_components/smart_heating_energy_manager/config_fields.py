@@ -23,3 +23,24 @@ def mapping_preferences(old, submitted, automatic, visible):
         else:
             data[field]=value
     return data
+
+
+def validate_meter_mappings(key, configured, devices, read):
+    """Validate explicit electrical meters without requiring vendor/device identity."""
+    units = {"energy_entity": {"Wh", "kWh", "MWh"},
+             "power_entity": {"W", "kW", "MW"}}
+    for field, allowed in units.items():
+        entity = configured.get(field)
+        if not entity:
+            continue
+        if not entity.startswith("sensor."):
+            raise ValueError("Meter must be a sensor")
+        state = read(entity)
+        unit = state.attributes.get("unit_of_measurement") if state else None
+        if unit is not None and unit not in allowed:
+            raise ValueError("Incompatible meter unit")
+        if any(other != key and entity in (g.get("energy_entity"), g.get("power_entity"))
+               for other, g in devices.items()):
+            raise ValueError("Meter already assigned to another generator")
+    if configured.get("energy_entity") and configured.get("energy_entity") == configured.get("power_entity"):
+        raise ValueError("Energy and power meters must be distinct")

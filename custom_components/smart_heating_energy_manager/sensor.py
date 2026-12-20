@@ -36,6 +36,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
         async_add_entities([CalibrationDiagnostic(entry)], False)
 
 class HeatingSensor(SensorEntity):
+    # The live dashboard needs the full discovery inventory. Recorder drops
+    # every attribute if their combined JSON exceeds its per-state limit.
+    _unrecorded_attributes = frozenset({"generator_inventory"})
     _attr_should_poll = True
 
     def __init__(self, entry, key, name, unit):
